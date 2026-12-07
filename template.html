@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commissioner's Desk · Division I Football Realignment, Graded on Data</title>
+<meta name="description" content="Rebuild Division I football conferences and get an objective grade on rivalries kept, travel and parity. Built on 2021-2025 data for all 266 FBS and FCS programs.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5/wdth.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/600.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+:root{
+  --paper:#f3eee3; --paper-2:#e9e2d2; --card:#fbf8f1; --ink:#14213a; --ink-2:#3c4a63; --muted:#6f7a8c;
+  --rule:#d6cdb8; --accent:#d2541f; --accent-2:#a9401a; --good:#2f7d4f; --bad:#b8322a; --warn:#b7791f;
+  --mono:'IBM Plex Mono', ui-monospace, monospace;
+  --sans:'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+body{background-image:linear-gradient(var(--paper) 23px, #e6dfcd 24px);background-size:100% 24px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent-2)}
+.mono{font-family:var(--mono)}
+.hidden{display:none!important}
+
+/* ---------- LANDING ---------- */
+#landing{max-width:980px;margin:0 auto;padding:48px 20px 60px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-2)}
+.wordmark{font-weight:900;font-stretch:72%;line-height:.86;letter-spacing:-.01em;font-size:clamp(46px,9vw,104px);overflow-wrap:anywhere;margin:10px 0 0;text-transform:uppercase}
+.wordmark span{display:block;color:var(--accent);-webkit-text-stroke:0}
+.wordmark .rule{display:block;height:6px;width:140px;background:var(--ink);margin:16px 0 0}
+.lede{max-width:640px;font-size:17px;color:var(--ink-2);margin:18px 0 28px}
+.lede b{color:var(--ink)}
+.grid-landing{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.tile{background:var(--card);border:1.5px solid var(--ink);border-radius:var(--radius);padding:18px 20px;text-align:left;display:flex;flex-direction:column;gap:4px;transition:transform .12s, box-shadow .12s;position:relative}
+.tile:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--ink)}
+.tile h3{margin:0;font-size:19px;font-weight:800;font-stretch:85%}
+.tile p{margin:0;color:var(--muted);font-size:13.5px}
+.tile .arrow{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--accent)}
+.tile.daily{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tile.daily p{color:#c9c3b3}
+.tile.daily .badge{position:absolute;right:18px;top:16px;font-family:var(--mono);font-size:11px;background:var(--accent);color:#fff;padding:3px 8px;border-radius:99px}
+.tile.daily h3{font-size:24px}
+.tile.daily .rules{font-family:var(--mono);font-size:12px;color:#e8dfc9;margin-top:6px}
+.past-dailies{display:flex;flex-direction:column;gap:6px}
+.past-dailies select{background:var(--card);border:1.5px solid var(--ink);border-radius:8px;padding:8px}
+.section-label{font-weight:800;font-stretch:85%;font-size:15px;margin:28px 0 10px;display:flex;align-items:baseline;gap:8px}
+.section-label small{font-family:var(--mono);font-weight:500;color:var(--muted);font-size:12px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.year-tile .yr{font-family:var(--mono);font-size:28px;font-weight:600}
+.year-tile .grade{font-family:var(--mono);font-size:22px;color:var(--accent-2);margin-top:auto;padding-top:10px}
+.foot{margin-top:34px;font-size:12.5px;color:var(--muted);border-top:1.5px solid var(--rule);padding-top:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot button{background:none;border:none;color:var(--accent-2);text-decoration:underline;padding:0}
+
+/* ---------- BUILDER ---------- */
+#builder{min-height:100vh}
+.scorebar{position:sticky;top:0;z-index:50;background:var(--ink);color:var(--paper);display:flex;align-items:stretch;gap:0;border-bottom:3px solid var(--accent)}
+.scorebar .brand{padding:10px 16px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid #2c3a56;cursor:pointer;min-width:150px}
+.scorebar .brand b{font-weight:900;font-stretch:72%;font-size:20px;letter-spacing:.01em;text-transform:uppercase;line-height:1}
+.scorebar .brand small{font-family:var(--mono);font-size:10.5px;color:#aeb6c6;margin-top:3px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat{padding:8px 16px;border-right:1px solid #2c3a56;display:flex;flex-direction:column;justify-content:center;min-width:92px}
+.stat .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#aeb6c6}
+.stat .val{font-family:var(--mono);font-size:22px;font-weight:600;line-height:1.1}
+.stat .val small{font-size:12px;color:#aeb6c6;font-weight:500}
+.stat.grade .val{font-size:30px;color:#ffb38f}
+.stat .delta{font-family:var(--mono);font-size:10.5px}
+.up{color:#7fd19b}.down{color:#ff8d84}
+.scorebar .actions{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 12px;flex-wrap:wrap}
+.btn{background:transparent;border:1.5px solid var(--ink);border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;font-stretch:90%}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.dark{border-color:#4b5a78;color:var(--paper)}
+.btn.dark:hover{background:var(--paper);color:var(--ink)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.accent:hover{background:var(--accent-2)}
+.btn:disabled{opacity:.4;cursor:default}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.challenge{background:var(--ink);color:var(--paper);border-radius:var(--radius);padding:12px 16px;margin-bottom:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.challenge h4{margin:0;font-size:16px;font-weight:800;font-stretch:85%}
+.challenge ul{list-style:none;margin:0;padding:0;display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px}
+.challenge li.ok::before{content:"✔ ";color:#7fd19b}
+.challenge li.no::before{content:"○ ";color:#aeb6c6}
+.challenge .done{margin-left:auto;font-family:var(--mono);background:#2f7d4f;padding:4px 10px;border-radius:99px;font-size:12px}
+.top-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+.panel{background:var(--card);border:1.5px solid var(--ink);border-radius:var(--radius);overflow:hidden}
+.panel-h{display:flex;align-items:center;gap:6px;border-bottom:1.5px solid var(--ink);padding:0 6px;background:var(--paper-2)}
+.tab{background:none;border:none;padding:9px 10px;font-weight:700;font-stretch:88%;font-size:13.5px;border-bottom:3px solid transparent;margin-bottom:-1.5px}
+.tab.on{border-bottom-color:var(--accent)}
+.panel-b{padding:12px 14px;max-height:470px;overflow:auto}
+#map{width:100%;height:440px;display:block}
+#map .state{fill:#e7dfcc;stroke:#c8bda4;stroke-width:.7}
+#map .dot{stroke:#fff;stroke-width:1.1;cursor:pointer}
+#map .dot.dim{opacity:.12}
+#map .ring{fill:none;stroke-width:1.6;stroke-dasharray:3 3}
+.legend{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1.5px solid var(--rule)}
+.chip-l{font-size:12px;border:1.5px solid var(--rule);border-radius:99px;padding:2px 9px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip-l i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip-l.on{border-color:var(--ink)}
+.tooltip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:5px 8px;border-radius:6px;z-index:200;font-family:var(--mono)}
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi{border:1.5px solid var(--rule);border-radius:8px;padding:8px 10px;background:#fff}
+.kpi .lbl{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:var(--muted);letter-spacing:.06em}
+.kpi .val{font-family:var(--mono);font-size:20px;font-weight:600}
+.kpi .sub{font-size:11.5px;color:var(--muted)}
+.bar{height:6px;background:var(--paper-2);border-radius:99px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.explain{font-size:13px;color:var(--ink-2);margin:0 0 10px}
+details{border-top:1.5px solid var(--rule);padding:8px 0}
+details summary{cursor:pointer;font-weight:700;font-stretch:88%}
+.list{margin:6px 0 0;padding:0;list-style:none;font-size:13px}
+.list li{display:flex;gap:8px;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--rule)}
+.list li span:last-child{font-family:var(--mono);color:var(--muted);white-space:nowrap}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{text-align:left;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1.5px solid var(--ink);padding:5px 6px;cursor:pointer;white-space:nowrap}
+table.t td{padding:5px 6px;border-bottom:1px solid var(--rule)}
+table.t td.n{font-family:var(--mono);text-align:right}
+.issue{font-size:13px;padding:6px 8px;border-left:3px solid var(--warn);background:#fff7e6;margin-bottom:6px;border-radius:0 6px 6px 0}
+.issue.bad{border-color:var(--bad);background:#fdeceb}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 10px}
+.toolbar input[type=search],.toolbar select{background:var(--card);border:1.5px solid var(--ink);border-radius:8px;padding:7px 10px}
+.toolbar input[type=search]{min-width:220px}
+.toolbar label{font-size:13px;display:flex;gap:6px;align-items:center}
+.pool{background:var(--card);border:1.5px dashed var(--ink);border-radius:var(--radius);padding:10px 12px;margin-bottom:14px}
+.pool h4,.conf h4{margin:0}
+.pool-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.pool-head b{font-weight:800;font-stretch:85%}
+.chips{display:flex;flex-wrap:wrap;gap:5px;min-height:34px}
+.team{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--rule);border-left:5px solid var(--c,#888);border-radius:6px;padding:3px 7px;font-size:12.5px;font-weight:650;font-stretch:90%;cursor:grab;user-select:none}
+.team:hover{border-color:var(--ink);border-left-color:var(--c,#888)}
+.team .v{font-family:var(--mono);font-weight:500;font-size:10.5px;color:var(--muted)}
+.team.fcs{font-style:italic}
+.team.hit{outline:2px solid var(--accent);outline-offset:1px}
+.team.dragging{opacity:.35}
+.confs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.conf{background:var(--card);border:1.5px solid var(--ink);border-radius:var(--radius);display:flex;flex-direction:column}
+.conf.drop,.pool.drop,.indep.drop{background:#fff3e9;box-shadow:inset 0 0 0 2px var(--accent)}
+.conf-h{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1.5px solid var(--ink);background:var(--c);color:#fff;border-radius:8px 8px 0 0}
+.conf-h input{flex:1;min-width:0;background:transparent;border:none;color:#fff;font-weight:900;font-stretch:78%;font-size:19px;text-transform:uppercase;letter-spacing:.01em;padding:2px 0}
+.conf-h input:focus{outline:2px solid #fff6;border-radius:4px}
+.conf-h .n{font-family:var(--mono);font-size:14px}
+.conf-h button{background:#0002;border:1px solid #fff6;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px}
+.conf-stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--rule)}
+.conf-stats div{padding:6px 8px;border-right:1px solid var(--rule)}
+.conf-stats div:last-child{border-right:none}
+.conf-stats .lbl{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conf-stats .val{font-family:var(--mono);font-size:14px;font-weight:600}
+.conf .chips{padding:8px 10px;flex:1;align-content:flex-start}
+.conf-more{font-size:12px;color:var(--ink-2);padding:0 10px 8px}
+.conf-more summary{font-size:12px}
+.size-warn{font-family:var(--mono);font-size:11px;color:var(--bad);padding:0 10px 6px}
+.indep{background:var(--card);border:1.5px solid var(--rule);border-radius:var(--radius);padding:8px 12px;margin-top:12px}
+.toast{position:fixed;right:18px;bottom:18px;width:min(380px,calc(100vw - 36px));background:var(--ink);color:var(--paper);border-radius:var(--radius);padding:12px 14px;z-index:120;box-shadow:6px 6px 0 #0003;font-size:13px}
+.toast h5{margin:0 0 6px;font-size:15px;font-weight:800;font-stretch:85%}
+.toast .row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;padding:2px 0}
+.toast ul{margin:6px 0 0;padding-left:16px}
+.toast .x{position:absolute;right:10px;top:6px;background:none;border:none;color:#aeb6c6;font-size:18px}
+.modal-bg{position:fixed;inset:0;background:#14213a99;z-index:150;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.modal{background:var(--card);border:1.5px solid var(--ink);border-radius:var(--radius);max-width:760px;width:100%;box-shadow:8px 8px 0 var(--ink)}
+.modal-h{padding:14px 18px;border-bottom:1.5px solid var(--ink);display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.modal-h h2{margin:0;font-weight:900;font-stretch:78%;font-size:30px;text-transform:uppercase;line-height:1}
+.modal-h p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.modal-b{padding:14px 18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cat{display:grid;grid-template-columns:110px 1fr 46px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}
+.cat .bar{margin:0}
+.cat b{font-family:var(--mono);text-align:right;font-weight:600}
+.facts{font-size:13px;margin:0;padding:0;list-style:none}
+.facts li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--rule);padding:4px 0}
+.facts li span:last-child{font-family:var(--mono);text-align:right}
+.tag{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:99px;border:1px solid}
+.tag.kept{color:var(--good);border-color:var(--good)}
+.tag.broke{color:var(--bad);border-color:var(--bad)}
+.tag.out{color:var(--muted);border-color:var(--rule)}
+.fit{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--rule);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px;background:#fff}
+.fit button{font-size:12px;padding:4px 8px}
+.note{font-size:11.5px;color:var(--muted)}
+#miniGrade{display:none}
+@media (max-width:980px){
+  .scorebar{position:relative}
+  #miniGrade{display:flex;position:fixed;left:12px;bottom:12px;z-index:90;background:var(--ink);color:var(--paper);border:2px solid var(--accent);border-radius:12px;padding:6px 12px;gap:10px;align-items:baseline;font-family:var(--mono);box-shadow:4px 4px 0 #0003}
+  #miniGrade b{font-size:22px;color:#ffb38f}
+  #landing ~ #miniGrade{display:none}
+  .top-grid,.grid-landing,.two{grid-template-columns:1fr}
+  .grid-3,.grid-4{grid-template-columns:1fr 1fr}
+  .scorebar{flex-wrap:wrap}
+  .scorebar .actions{width:100%;padding:6px 12px 8px;margin:0}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== LANDING ===================== -->
+<section id="landing">
+  <div class="kicker">Division I football · data through the 2025 season · alignment as of August 2026</div>
+  <h1 class="wordmark">Commissioner's<span>Desk</span><i class="rule"></i></h1>
+  <p class="lede">All <b>138 FBS programs</b> are yours to move, plus all <b>128 FCS programs</b> if you want them. Build the conferences you'd build, and every move is graded on <b>rivalries kept</b>, <b>miles traveled</b> and <b>competitive parity</b>, using five years of real data.</p>
+
+  <div class="grid-landing">
+    <button class="tile daily" id="dailyTile">
+      <span class="badge" id="dailyBadge">Daily #1</span>
+      <span class="kicker" style="color:#ffb38f">Daily challenge</span>
+      <h3 id="dailyTitle">-</h3>
+      <p id="dailyDesc">-</p>
+      <div class="rules" id="dailyRules"></div>
+    </button>
+    <div class="past-dailies">
+      <button class="tile" id="continueTile"><h3>Keep working on your map</h3><p id="continueDesc">Pick up right where you left off.</p><span class="arrow">›</span></button>
+      <select id="pastDaily" aria-label="Past daily challenges"></select>
+    </div>
+  </div>
+
+  <div class="section-label">Start building</div>
+  <div class="grid-3">
+    <button class="tile" data-scn="current"><h3>The 2026 map</h3><p>Today's FBS conferences. Tear them apart.</p><span class="arrow">›</span></button>
+    <button class="tile" data-scn="scratch"><h3>From scratch</h3><p>Today's conference names, emptied out. You fill them.</p><span class="arrow">›</span></button>
+    <button class="tile" data-scn="d1"><h3>Open Division I</h3><p>All 266 FBS and FCS programs in their 2026 leagues.</p><span class="arrow">›</span></button>
+  </div>
+
+  <div class="section-label">Scenarios <small>auto-built from the data, then yours to edit</small></div>
+  <div class="grid-3">
+    <button class="tile" data-scn="twotier"><h3>Two-tier FBS</h3><p>The top 64 programs by Team Value form a Premier tier of four regional leagues; the other 74 form a Championship tier.</p><span class="arrow">›</span></button>
+    <button class="tile" data-scn="regional"><h3>Regional reset</h3><p>Ten leagues drawn purely by geography. Travel plummets. What happens to parity?</p><span class="arrow">›</span></button>
+    <button class="tile" data-scn="super"><h3>Super leagues</h3><p>Four 16-team leagues built from the top 64, snake-drafted for parity. Everyone else waits in the pool.</p><span class="arrow">›</span></button>
+  </div>
+
+  <div class="section-label">Or start from a past season <small id="todayGradeNote">(grade vs. today's -)</small></div>
+  <div class="grid-4" id="yearTiles"></div>
+
+  <div class="foot">
+    <span>Grades use 2021-2025 game results, ratings, finances, recruiting, markets, brand and 150+ years of head-to-head history for every Division I program. Historical maps use each school's conference in that season.</span>
+    <span><button id="howTo">How grading works</button></span>
+  </div>
+</section>
+
+<!-- ===================== BUILDER ===================== -->
+<section id="builder" class="hidden">
+  <div class="scorebar">
+    <div class="brand" id="homeBtn" title="Back to start"><b>Commissioner's Desk</b><small id="scnTitle">-</small></div>
+    <div class="stat grade"><span class="lbl">Grade</span><span class="val" id="sGrade">-</span><span class="delta" id="sDelta"></span></div>
+    <div class="stat"><span class="lbl">Score</span><span class="val" id="sScore">-</span></div>
+    <div class="stat"><span class="lbl">Rivalries kept</span><span class="val" id="sRiv">-</span></div>
+    <div class="stat"><span class="lbl">Avg trip</span><span class="val" id="sTrip">-</span></div>
+    <div class="stat"><span class="lbl">Parity</span><span class="val" id="sPar">-</span></div>
+    <div class="actions">
+      <button class="btn dark" id="undoBtn" disabled>Undo</button>
+      <button class="btn dark" id="shareBtn">Share link</button>
+      <button class="btn dark" id="exportBtn">Export CSV</button>
+      <button class="btn dark" id="helpBtn">How grading works</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="challenge hidden" id="challengeBar"></div>
+
+    <div class="top-grid">
+      <div class="panel">
+        <div class="panel-h"><button class="tab on" data-mt="map">Map</button><span class="note" style="margin-left:auto;padding-right:8px">Click a dot for the school's profile. Dashed rings mark each conference's center.</span></div>
+        <svg id="map" viewBox="0 0 960 560" role="img" aria-label="Map of teams colored by conference"></svg>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h">
+          <button class="tab on" data-it="grade">Grade</button>
+          <button class="tab" data-it="rank">Conference rankings</button>
+          <button class="tab" data-it="riv">Rivalries</button>
+          <button class="tab" data-it="issues">Issues</button>
+        </div>
+        <div class="panel-b" id="insights"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Find a school…" aria-label="Find a school">
+      <select id="sortTeams" aria-label="Sort schools"><option value="value">Sort: Team Value</option><option value="name">Sort: A-Z</option><option value="onfield">Sort: On-field</option><option value="fin">Sort: Finances</option></select>
+      <label><input type="checkbox" id="showFcs"> Show FCS programs in the pool</label>
+      <button class="btn" id="addConf">+ Add conference</button>
+      <button class="btn" id="autoFill" title="Place every unassigned school into the conference whose center is closest">Auto-place pool by geography</button>
+      <button class="btn" id="resetBtn">Restart scenario</button>
+    </div>
+
+    <div class="pool" id="pool" data-drop="pool">
+      <div class="pool-head"><b>Unassigned pool <span class="mono" id="poolCount"></span></b><span class="note">Drag schools onto a conference, or click a school and use "Move to".</span></div>
+      <div class="chips" id="poolChips"></div>
+    </div>
+
+    <div class="confs" id="confs"></div>
+
+    <div class="indep" id="indep" data-drop="indep">
+      <div class="pool-head"><b>Independents <span class="mono" id="indepCount"></span></b><span class="note">Independents count as placed but keep no conference rivalries.</span></div>
+      <div class="chips" id="indepChips"></div>
+    </div>
+    <p class="note" style="margin-top:18px">Commissioner's Desk is a data project for decision support. Team Value Scores combine on-field results, finances (EADA), brand, market, recruiting and academics into Division I percentiles. Rivalry values combine recognition, history, continuity, competitiveness, proximity and stakes. Data window 2021-2025; alignment as of August 2026.</p>
+  </div>
+</section>
+
+<div id="miniGrade" class="hidden" aria-live="polite"></div>
+<div class="tooltip hidden" id="tip"></div>
+<div id="toastHost"></div>
+<div id="modalHost"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+/* =========================================================================
+   DATA
+   ========================================================================= */
+const D = JSON.parse(document.getElementById('data').textContent);
+const TEAMS = D.teams;
+const T = {}; TEAMS.forEach(t => T[t.id] = t);
+const FBS = TEAMS.filter(t => t.sd === 'FBS');
+const FCS = TEAMS.filter(t => t.sd === 'FCS');
+// rivalries: [a, b, currentValue, score, tier, name, trophy, status, games, confirmed]
+const RIV = D.rivalries.map(r => ({a:r[0], b:r[1], val:r[2]||0, score:r[3]||0, tier:r[4], name:r[5], trophy:r[6], status:r[7], games:r[8], conf:r[9]}));
+const RIV_BY_TEAM = {};
+RIV.forEach(r => { (RIV_BY_TEAM[r.a] ||= []).push(r); (RIV_BY_TEAM[r.b] ||= []).push(r); });
+
+const PALETTE = ['#c0392b','#1f5fbf','#e08a1e','#138d75','#7d3c98','#2e86c1','#b9770e','#1e8449','#c2185b','#5d6d7e','#00838f','#6d4c41','#8e44ad','#d35400','#2c3e50','#7cb342','#ad1457','#0277bd','#827717','#4e342e'];
+const KNOWN_COLORS = {'SEC':'#b8860b','Big Ten':'#1f4fbf','Big 12':'#c0392b','ACC':'#138d75','Pac-12':'#8e44ad','American Athletic':'#d81b60','Sun Belt':'#e67e22','Mid-American':'#2e7d32','Mountain West':'#546e7a','Conference USA':'#00acc1','Big East':'#ad1457','Pac-10':'#7d3c98','Big 8':'#6d4c41','Southwest':'#c2185b','Western Athletic':'#827717','Big West':'#0277bd'};
+
+/* =========================================================================
+   HELPERS
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
+const fmt = (x, d=0) => (x === null || x === undefined || isNaN(x)) ? '-' : Number(x).toLocaleString('en-US', {maximumFractionDigits:d, minimumFractionDigits:d});
+const money = x => (x === null || x === undefined) ? 'not available' : x >= 1e9 ? '$' + (x/1e9).toFixed(2) + 'B' : x >= 1e6 ? '$' + (x/1e6).toFixed(1) + 'M' : '$' + fmt(x);
+function hav(a, b){
+  if (a.la == null || b.la == null) return null;
+  const r = Math.PI/180, dLa = (b.la-a.la)*r, dLo = (b.lo-a.lo)*r;
+  const x = Math.sin(dLa/2)**2 + Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dLo/2)**2;
+  return 3958.8*2*Math.asin(Math.sqrt(x));
+}
+const DIST = new Map();
+function dist(i, j){ const k = i < j ? i*100000+j : j*100000+i; if (!DIST.has(k)) DIST.set(k, hav(T[i], T[j])); return DIST.get(k); }
+function sd(arr){ const v = arr.filter(x => x != null); if (v.length < 2) return null; const m = v.reduce((s,x)=>s+x,0)/v.length; return Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/v.length); }
+const mean = arr => { const v = arr.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+function store(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function load(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+
+/* =========================================================================
+   GRADING  (anchored to real alignments: see "How grading works")
+   ========================================================================= */
+const W = {riv:0.40, travel:0.30, parity:0.30};
+const ANCHOR = {rivLo:0.30, rivHi:0.80, tripBest:300, tripWorst:1100, sdBest:4, sdWorst:16};
+const LETTERS = [[82,'A'],[78,'A-'],[74,'B+'],[70,'B'],[66,'B-'],[62,'C+'],[58,'C'],[54,'C-'],[50,'D+'],[46,'D'],[42,'D-'],[-1e9,'F']];
+const letter = s => s == null ? '-' : LETTERS.find(([t]) => s >= t)[1];
+const compLetter = x => x == null ? '-' : letter(100*x);
+
+function confStats(c){
+  const ids = c.members, n = ids.length;
+  let pairs = 0, sum = 0, maxD = 0, maxPair = null;
+  for (let i = 0; i < n; i++) for (let j = i+1; j < n; j++) {
+    const d = dist(ids[i], ids[j]); if (d == null) continue;
+    pairs++; sum += d; if (d > maxD){ maxD = d; maxPair = [ids[i], ids[j]]; }
+  }
+  const vals = ids.map(i => T[i].v);
+  const dmas = {}; ids.forEach(i => { if (T[i].dma) dmas[T[i].dma] = T[i].dmr || 999; });
+  const lat = mean(ids.map(i => T[i].la)), lon = mean(ids.map(i => T[i].lo));
+  const set = new Set(ids); let rk = 0, rv = 0;
+  RIV.forEach(r => { if (set.has(r.a) && set.has(r.b)) { rk++; rv += r.val; } });
+  const top = ids.slice().sort((a,b) => (T[b].v||0) - (T[a].v||0))[0];
+  return {
+    n, avgTrip: pairs ? sum/pairs : null, maxTrip: maxPair ? maxD : null, maxPair,
+    sd: sd(vals), avgValue: mean(vals), avgOnField: mean(ids.map(i => T[i].of)),
+    avgRev: mean(ids.map(i => T[i].rev)), top25: Object.values(dmas).filter(r => r <= 25).length, bestMkt: Object.entries(dmas).sort((a,b) => a[1]-b[1])[0] || null, dmas: Object.keys(dmas).length,
+    states: new Set(ids.map(i => T[i].st).filter(Boolean)).size, aau: ids.filter(i => T[i].aau).length,
+    r1: ids.filter(i => T[i].r1 === 'R1').length, lat, lon, rivKept: rk, rivVal: rv, top
+  };
+}
+
+function grade(st){
+  const confs = st.confs.filter(c => c.members.length);
+  const assigned = new Map();
+  confs.forEach(c => c.members.forEach(i => assigned.set(i, c.id)));
+  st.indep.forEach(i => assigned.set(i, 'IND'));
+  let tot = 0, kept = 0, nTot = 0, nKept = 0;
+  const broken = [], keptList = [];
+  RIV.forEach(r => {
+    if (!assigned.has(r.a) || !assigned.has(r.b)) return;
+    tot += r.val; nTot++;
+    const ca = assigned.get(r.a), cb = assigned.get(r.b);
+    if (ca === cb && ca !== 'IND') { kept += r.val; nKept++; keptList.push(r); } else broken.push(r);
+  });
+  const per = {}; confs.forEach(c => per[c.id] = confStats(c));
+  const multi = confs.filter(c => c.members.length >= 2);
+  const trip = mean(multi.map(c => per[c.id].avgTrip));
+  const par = mean(multi.map(c => per[c.id].sd));
+  const pct = tot ? kept/tot : null;
+  const rS = pct == null ? null : clamp((pct - ANCHOR.rivLo)/(ANCHOR.rivHi - ANCHOR.rivLo));
+  const tS = trip == null ? null : clamp((ANCHOR.tripWorst - trip)/(ANCHOR.tripWorst - ANCHOR.tripBest));
+  const pS = par == null ? null : clamp((ANCHOR.sdWorst - par)/(ANCHOR.sdWorst - ANCHOR.sdBest));
+  const issues = [];
+  let pen = 0;
+  confs.forEach(c => {
+    const n = c.members.length;
+    if (n < 8){ pen += 3; issues.push({bad:true, txt:`${c.name} has only ${n} member${n===1?'':'s'} (fewer than 8 can't fill a conference schedule): -3`}); }
+    if (n > 20){ pen += 3; issues.push({bad:true, txt:`${c.name} has ${n} members (more than 20 strains scheduling): -3`}); }
+  });
+  const unplaced = st.eligible.filter(i => !assigned.has(i)).length;
+  if (unplaced){ const p = Math.min(15, unplaced*0.25); pen += p; issues.push({bad:true, txt:`${unplaced} eligible school${unplaced===1?' is':'s are'} still in the pool: -${p.toFixed(1)}`}); }
+  let score = null;
+  if (rS != null && tS != null && pS != null) score = 100*(W.riv*rS + W.travel*tS + W.parity*pS) - pen;
+  broken.sort((a,b) => b.val - a.val); keptList.sort((a,b) => b.val - a.val);
+  return {score, letter: letter(score), pct, kept, tot, nKept, nTot, trip, par, rS, tS, pS, pen, issues, per, broken, keptList, assigned, unplaced};
+}
+
+/* =========================================================================
+   SCENARIO BUILDERS
+   ========================================================================= */
+let uid = 0;
+const mkConf = (name, members=[], color) => ({id: 'c' + (++uid), name, color: color || KNOWN_COLORS[name] || PALETTE[uid % PALETTE.length], members});
+
+function fromAssignment(map, names){   // map: id -> conference name
+  const groups = {}; const indep = [];
+  Object.entries(map).forEach(([id, c]) => {
+    id = +id; if (!T[id]) return;
+    if (/Independent/i.test(c)) { indep.push(id); return; }
+    (groups[c] ||= []).push(id);
+  });
+  const order = names || Object.keys(groups).sort((a,b) => groups[b].length - groups[a].length || a.localeCompare(b));
+  return {confs: order.filter(n => groups[n]).map(n => mkConf(n, groups[n])), indep};
+}
+
+// Balanced geographic clustering (deterministic): farthest-point seeds, then
+// capacity-limited nearest-center assignment, repeated to convergence.
+function balancedClusters(ids, k){
+  const pts = ids.map(i => ({id:i, x:(T[i].lo ?? -95)*Math.cos(((T[i].la ?? 38))*Math.PI/180), y:T[i].la ?? 38}));
+  const cap = Math.ceil(pts.length/k);
+  const sorted = pts.slice().sort((a,b) => a.x - b.x);
+  let C = [{x:sorted[0].x, y:sorted[0].y}];
+  while (C.length < k){
+    let best = null, bd = -1;
+    pts.forEach(p => { const d = Math.min(...C.map(c => (p.x-c.x)**2 + (p.y-c.y)**2)); if (d > bd){ bd = d; best = p; } });
+    C.push({x:best.x, y:best.y});
+  }
+  let lab = [];
+  for (let it = 0; it < 25; it++){
+    const cand = [];
+    pts.forEach((p, pi) => C.forEach((c, ci) => cand.push([(p.x-c.x)**2 + (p.y-c.y)**2, pi, ci])));
+    cand.sort((a,b) => a[0]-b[0]);
+    const cnt = new Array(k).fill(0); lab = new Array(pts.length).fill(-1);
+    for (const [, pi, ci] of cand){ if (lab[pi] === -1 && cnt[ci] < cap){ lab[pi] = ci; cnt[ci]++; } }
+    C = C.map((c, ci) => { const m = pts.filter((p, pi) => lab[pi] === ci); return m.length ? {x:mean(m.map(p=>p.x)), y:mean(m.map(p=>p.y))} : c; });
+  }
+  return C.map((c, ci) => ({center:c, ids: pts.filter((p, pi) => lab[pi] === ci).map(p => p.id)}));
+}
+const REGIONS = [['Pacific',-121,40],['Northwest',-118,46],['Mountain',-108,40],['Desert',-112,33],['Plains',-97,40],['Texas',-97,31],['Great Lakes',-86,42],['Midwest',-90,40],['Mid-South',-88,35],['Gulf',-90,30],['Southeast',-83,32],['Florida',-81,28],['Atlantic',-78,37],['Appalachian',-81,38],['Mid-Atlantic',-76,40],['Northeast',-73,42],['Ohio Valley',-84,39],['Carolinas',-80,35]];
+function nameRegions(clusters, prefix){
+  const used = new Set();
+  const cand = [];
+  clusters.forEach((c, ci) => {
+    const lon = c.center.x / Math.cos(c.center.y*Math.PI/180);
+    REGIONS.forEach(([n, rlo, rla], ri) => cand.push([(lon-rlo)**2 + (c.center.y-rla)**2, ci, ri]));
+  });
+  cand.sort((a,b) => a[0]-b[0]);
+  const names = new Array(clusters.length).fill(null);
+  for (const [, ci, ri] of cand){ if (!names[ci] && !used.has(ri)){ names[ci] = REGIONS[ri][0]; used.add(ri); } }
+  return clusters.map((c, ci) => mkConf((prefix ? prefix + ' ' : '') + names[ci], c.ids));
+}
+const byValue = arr => arr.slice().sort((a,b) => (T[b].v||0) - (T[a].v||0));
+
+function buildScenario(key){
+  const fbsIds = FBS.map(t => t.id);
+  const cur = {}; FBS.forEach(t => cur[t.id] = t.c);
+  let s = {key, title:'', confs:[], indep:[], eligible: fbsIds, fcs:false, daily:null};
+  if (key === 'current'){ Object.assign(s, fromAssignment(cur)); s.title = 'The 2026 map'; }
+  else if (key === 'scratch'){ const a = fromAssignment(cur); a.confs.forEach(c => c.members = []); Object.assign(s, a, {indep:[]}); s.title = 'From scratch'; }
+  else if (key === 'd1'){ const all = {}; TEAMS.forEach(t => all[t.id] = t.c); Object.assign(s, fromAssignment(all)); s.eligible = TEAMS.map(t => t.id); s.fcs = true; s.title = 'Open Division I'; }
+  else if (key === 'twotier'){
+    const ranked = byValue(fbsIds); const top = ranked.slice(0, 64), rest = ranked.slice(64);
+    s.confs = [...nameRegions(balancedClusters(top, 4), 'Premier'), ...nameRegions(balancedClusters(rest, 5), 'Championship')];
+    s.title = 'Two-tier FBS';
+  }
+  else if (key === 'regional'){ s.confs = nameRegions(balancedClusters(fbsIds, 10), ''); s.title = 'Regional reset'; }
+  else if (key === 'super'){
+    const top = byValue(fbsIds).slice(0, 64);
+    const names = ['North','South','East','West']; const confs = names.map(n => mkConf('Super ' + n));
+    top.forEach((id, i) => { const r = Math.floor(i/4), p = i % 4; const idx = r % 2 === 0 ? p : 3 - p; confs[idx].members.push(id); });
+    s.confs = confs; s.eligible = top; s.title = 'Super leagues';
+  }
+  else if (key.startsWith('y')){
+    const yr = key.slice(1); const map = D.history[yr] || {};
+    Object.assign(s, fromAssignment(map)); s.eligible = Object.keys(map).map(Number); s.title = yr + ' season';
+  }
+  return s;
+}
+
+/* =========================================================================
+   DAILY CHALLENGES  (objective checks, evaluated live)
+   ========================================================================= */
+const TIER1_FBS = RIV.filter(r => r.tier === 1 && T[r.a].sd === 'FBS' && T[r.b].sd === 'FBS');
+const TOP25 = byValue(FBS.map(t => t.id)).slice(0, 25);
+const realConfs = st => st.confs.filter(c => c.members.length);
+const CHALLENGES = [
+  {name:'Sixteen Strong', start:'current', desc:'Exactly eight conferences of exactly 16 schools. Leftovers can go independent.',
+   checks:[['8 conferences', (st,g) => realConfs(st).length === 8], ['Every conference has 16', (st,g) => realConfs(st).length > 0 && realConfs(st).every(c => c.members.length === 16)], ['Grade B- or better', (st,g) => g.score != null && g.score >= 66]]},
+  {name:'Keep the Classics', start:'current', desc:'Protect the sport\'s biggest games without wrecking travel.',
+   checks:[[`Keep 90% of the ${TIER1_FBS.length} Tier 1 FBS rivalries`, (st,g) => { const k = TIER1_FBS.filter(r => g.assigned.get(r.a) && g.assigned.get(r.a) === g.assigned.get(r.b) && g.assigned.get(r.a) !== 'IND').length; return k >= 0.9*TIER1_FBS.length; }], ['Average trip under 650 miles', (st,g) => g.trip != null && g.trip < 650], ['No school left in the pool', (st,g) => g.unplaced === 0]]},
+  {name:'Road Warriors', start:'current', desc:'Cut the miles. Keep the leagues competitive.',
+   checks:[['Average trip under 450 miles', (st,g) => g.trip != null && g.trip < 450], ['Parity grade C or better', (st,g) => g.pS != null && 100*g.pS >= 58], ['No school left in the pool', (st,g) => g.unplaced === 0]]},
+  {name:'The Parity Project', start:'current', desc:'Make every league a fair fight while keeping the rivalries.',
+   checks:[['Average spread of Team Value under 6.0', (st,g) => g.par != null && g.par < 6], ['Keep 60%+ of rivalry value', (st,g) => g.pct != null && g.pct >= 0.6], ['No school left in the pool', (st,g) => g.unplaced === 0]]},
+  {name:'Power Four', start:'current', desc:'Four leagues only, each 16-20 schools, holding every top-25 program.',
+   checks:[['Exactly 4 conferences', (st,g) => realConfs(st).length === 4], ['Each has 16-20 schools', (st,g) => realConfs(st).length > 0 && realConfs(st).every(c => c.members.length >= 16 && c.members.length <= 20)], ['All top-25 Team Value programs placed in a conference', (st,g) => TOP25.every(i => g.assigned.get(i) && g.assigned.get(i) !== 'IND')]]},
+  {name:'No Team Left Behind', start:'current', desc:'No independents, no 18-team monsters: every FBS school in a 10-14 team league.',
+   checks:[['No independents or pool', (st,g) => g.unplaced === 0 && st.indep.length === 0], ['Every conference has 10-14', (st,g) => realConfs(st).length > 0 && realConfs(st).every(c => c.members.length >= 10 && c.members.length <= 14)], ['Grade B or better', (st,g) => g.score != null && g.score >= 70]]},
+  {name:'No Coast-to-Coast', start:'current', desc:'Keep every league within a reasonable bus-and-plane radius.',
+   checks:[['No conference trip longer than 1,500 miles', (st,g) => realConfs(st).every(c => (g.per[c.id].maxTrip ?? 0) <= 1500)], ['Keep 65%+ of rivalry value', (st,g) => g.pct != null && g.pct >= 0.65], ['No school left in the pool', (st,g) => g.unplaced === 0]]}
+];
+const DAY0 = Date.UTC(2026, 11, 1);
+function dailyIndex(date = new Date()){ return Math.max(0, Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - DAY0)/86400000)); }
+const challengeFor = n => ({n: n+1, ...CHALLENGES[n % CHALLENGES.length]});
+
+/* =========================================================================
+   STATE
+   ========================================================================= */
+let S = null, BASE = null, UNDO = [], LAST = null;
+let selectedTeam = null, filterConf = null, insightTab = 'grade';
+const snapshot = () => JSON.stringify({confs:S.confs, indep:S.indep});
+function pushUndo(){ UNDO.push(snapshot()); if (UNDO.length > 80) UNDO.shift(); $('#undoBtn').disabled = false; }
+function save(){ store('cd_save', {state:S, uid}); }
+
+function startScenario(key, daily){
+  S = buildScenario(key);
+  if (daily){ S.daily = daily; S.title = `Daily #${daily.n}: ${daily.name}`; }
+  UNDO = []; LAST = null; $('#undoBtn').disabled = true;
+  showBuilder();
+}
+function showBuilder(){
+  $('#landing').classList.add('hidden'); $('#builder').classList.remove('hidden'); $('#miniGrade').classList.remove('hidden');
+  $('#showFcs').checked = !!S.fcs;
+  window.scrollTo(0,0); render(); save();
+}
+function goHome(){ $('#miniGrade').classList.add('hidden'); $('#builder').classList.add('hidden'); $('#landing').classList.remove('hidden'); renderLanding(); history.replaceState(null, '', location.pathname); }
+
+function locate(id){
+  if (S.indep.includes(id)) return 'IND';
+  const c = S.confs.find(c => c.members.includes(id)); return c ? c.id : null;
+}
+function moveTeam(id, target){   // target: conf id | 'IND' | null (pool)
+  const from = locate(id); if (from === target) return;
+  const before = grade(S); pushUndo();
+  if (from === 'IND') S.indep = S.indep.filter(x => x !== id);
+  else if (from) { const c = S.confs.find(c => c.id === from); c.members = c.members.filter(x => x !== id); }
+  if (target === 'IND') S.indep.push(id);
+  else if (target) S.confs.find(c => c.id === target).members.push(id);
+  if (!S.eligible.includes(id) && target) S.eligible.push(id);
+  const after = grade(S);
+  LAST = impact(id, from, target, before, after);
+  render(); save(); showToast(LAST);
+}
+
+/* =========================================================================
+   MOVE IMPACT (the "data-packed" drag insight)
+   ========================================================================= */
+const confName = id => id === 'IND' ? 'Independent' : id ? (S.confs.find(c => c.id === id)?.name || '?') : 'the pool';
+function avgTripTo(id, cid){
+  const c = S.confs.find(c => c.id === cid); if (!c) return null;
+  const d = c.members.filter(m => m !== id).map(m => dist(id, m)).filter(x => x != null); return d.length ? mean(d) : null;
+}
+function impact(id, from, to, b, a){
+  const t = T[id];
+  const rivs = (RIV_BY_TEAM[id] || []);
+  const other = r => r.a === id ? r.b : r.a;
+  const inConf = (cid, oid) => cid && cid !== 'IND' && S.confs.find(c => c.id === cid)?.members.includes(oid);
+  const gained = rivs.filter(r => inConf(to, other(r))).sort((x,y) => y.val - x.val);
+  const lost = from && from !== 'IND' ? rivs.filter(r => { const c = UNDO.length ? JSON.parse(UNDO[UNDO.length-1]).confs.find(c => c.id === from) : null; return c && c.members.includes(other(r)); }).sort((x,y) => y.val - x.val) : [];
+  const toStats = to && to !== 'IND' ? a.per[to] : null;
+  return {id, from, to, b, a, gained, lost, trip: to && to !== 'IND' ? avgTripTo(id, to) : null, fitDelta: toStats && t.v != null && toStats.avgValue != null ? t.v - toStats.avgValue : null};
+}
+const rivLabel = (r, id) => { const o = T[r.a === id ? r.b : r.a]; return `${o.n}${r.name ? ' (' + r.name + ')' : ''}`; };
+function showToast(m){
+  if (!m) return;
+  const t = T[m.id], d = (m.a.score ?? 0) - (m.b.score ?? 0);
+  const dTrip = (m.a.trip ?? 0) - (m.b.trip ?? 0), dPar = (m.a.par ?? 0) - (m.b.par ?? 0);
+  $('#toastHost').innerHTML = `<div class="toast"><button class="x" onclick="this.parentElement.remove()" aria-label="Close">×</button>
+    <h5>${esc(t.n)} → ${esc(confName(m.to))}</h5>
+    <div class="row"><span>Grade</span><span>${m.b.letter} → <b>${m.a.letter}</b> <span class="${d>=0?'up':'down'}">${d>=0?'+':''}${fmt(d,1)}</span></span></div>
+    <div class="row"><span>Rivalries kept</span><span>${m.b.nKept}/${m.b.nTot} → ${m.a.nKept}/${m.a.nTot}</span></div>
+    <div class="row"><span>League avg trip</span><span class="${dTrip<=0?'up':'down'}">${dTrip<=0?'':'+'}${fmt(dTrip)} mi</span></div>
+    <div class="row"><span>Parity spread</span><span class="${dPar<=0?'up':'down'}">${dPar<=0?'':'+'}${fmt(dPar,2)}</span></div>
+    ${m.trip != null ? `<div class="row"><span>${esc(t.ab||t.n)} avg trip to new mates</span><span>${fmt(m.trip)} mi</span></div>` : ''}
+    ${m.fitDelta != null ? `<div class="row"><span>Team Value vs. new league avg</span><span>${m.fitDelta>=0?'+':''}${fmt(m.fitDelta,1)}</span></div>` : ''}
+    ${m.gained.length ? `<ul>${m.gained.slice(0,3).map(r => `<li class="up">Keeps ${esc(rivLabel(r, m.id))}</li>`).join('')}</ul>` : ''}
+    ${m.lost.length ? `<ul>${m.lost.slice(0,3).map(r => `<li class="down">Breaks ${esc(rivLabel(r, m.id))}</li>`).join('')}</ul>` : ''}
+  </div>`;
+  clearTimeout(showToast.t); showToast.t = setTimeout(() => { const el = document.querySelector('.toast'); if (el) el.remove(); }, 9000);
+}
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+let G = null;
+function render(){
+  G = grade(S);
+  renderScorebar(); renderChallenge(); renderConfs(); renderPool(); renderMap(); renderInsights();
+}
+function renderScorebar(){
+  $('#scnTitle').textContent = S.title;
+  $('#sGrade').textContent = G.letter;
+  $('#miniGrade').innerHTML = `<b>${G.letter}</b><span>${G.score == null ? '' : fmt(G.score,1)}</span><span>${G.nTot ? G.nKept + '/' + G.nTot + ' riv' : ''}</span><span>${G.trip == null ? '' : fmt(G.trip) + ' mi'}</span>`;
+  $('#sScore').innerHTML = G.score == null ? '-' : fmt(G.score,1) + '<small>/100</small>';
+  $('#sRiv').innerHTML = G.nTot ? `${G.nKept}<small>/${G.nTot}</small>` : '-';
+  $('#sTrip').innerHTML = G.trip == null ? '-' : fmt(G.trip) + '<small> mi</small>';
+  $('#sPar').innerHTML = G.pS == null ? '-' : compLetter(G.pS) + `<small> ${fmt(G.par,1)}</small>`;
+  const d = G.score != null && BASE.score != null ? G.score - BASE.score : null;
+  $('#sDelta').innerHTML = d == null ? '' : `<span class="${d>=0?'up':'down'}">${d>=0?'+':''}${fmt(d,1)} vs 2026 (${BASE.letter})</span>`;
+}
+function renderChallenge(){
+  const bar = $('#challengeBar');
+  if (!S.daily){ bar.classList.add('hidden'); return; }
+  const ch = CHALLENGES.find(c => c.name === S.daily.name);
+  const res = ch.checks.map(([label, fn]) => [label, !!fn(S, G)]);
+  const done = res.every(r => r[1]);
+  bar.classList.remove('hidden');
+  bar.innerHTML = `<div><span class="kicker" style="color:#ffb38f">Daily #${S.daily.n}</span><h4>${esc(ch.name)}</h4></div>
+    <ul>${res.map(([l, ok]) => `<li class="${ok?'ok':'no'}">${esc(l)}</li>`).join('')}</ul>${done ? '<span class="done">Challenge complete · ' + G.letter + '</span>' : ''}`;
+  if (done){ const solved = load('cd_daily') || {}; if (!solved[S.daily.n] || solved[S.daily.n].score < G.score){ solved[S.daily.n] = {letter:G.letter, score:G.score}; store('cd_daily', solved); } }
+}
+function sortIds(ids){
+  const k = $('#sortTeams').value;
+  const f = {value: t => -(t.v ?? -1), name: t => t.n, onfield: t => -(t.of ?? -1), fin: t => -(t.fi ?? -1)}[k];
+  return ids.slice().sort((a,b) => { const x = f(T[a]), y = f(T[b]); return x < y ? -1 : x > y ? 1 : 0; });
+}
+function chip(id){
+  const t = T[id], q = $('#search').value.trim().toLowerCase();
+  const hit = q && (t.n.toLowerCase().includes(q) || (t.ab||'').toLowerCase().includes(q) || (t.mc||'').toLowerCase().includes(q));
+  return `<span class="team ${t.sd==='FCS'?'fcs':''} ${hit?'hit':''}" draggable="true" data-id="${id}" style="--c:${t.col}" title="${esc(t.n)} · Team Value ${fmt(t.v,1)} (D1 #${t.rk ?? '-'})">${esc(t.n)} <span class="v">${fmt(t.v,0)}</span></span>`;
+}
+function renderConfs(){
+  $('#confs').innerHTML = S.confs.map(c => {
+    const p = G.per[c.id], n = c.members.length;
+    const warn = n && n < 8 ? 'Under 8 schools: -3' : n > 20 ? 'Over 20 schools: -3' : '';
+    return `<div class="conf" data-drop="${c.id}">
+      <div class="conf-h" style="--c:${c.color}">
+        <input value="${esc(c.name)}" data-rename="${c.id}" aria-label="Conference name">
+        <span class="n">${n}</span>
+        <button data-color="${c.id}" title="Change color">●</button>
+        <button data-del="${c.id}" title="Delete conference (schools return to the pool)">✕</button>
+      </div>
+      <div class="conf-stats">
+        <div><div class="lbl">Avg value</div><div class="val">${p ? fmt(p.avgValue,1) : '-'}</div></div>
+        <div><div class="lbl">Avg trip</div><div class="val">${p && p.avgTrip != null ? fmt(p.avgTrip) : '-'}</div></div>
+        <div><div class="lbl">Spread</div><div class="val">${p && p.sd != null ? fmt(p.sd,1) : '-'}</div></div>
+        <div><div class="lbl">Rivalries</div><div class="val">${p ? p.rivKept : '-'}</div></div>
+      </div>
+      ${warn ? `<div class="size-warn">${warn}</div>` : ''}
+      <div class="chips">${sortIds(c.members).map(chip).join('') || '<span class="note">Drop schools here</span>'}</div>
+      ${p ? `<details class="conf-more"><summary>League profile</summary>
+        <ul class="facts">
+          <li><span>Top program</span><span>${esc(T[p.top].n)} (${fmt(T[p.top].v,1)})</span></li>
+          <li><span>Average on-field score</span><span>${fmt(p.avgOnField,1)}</span></li>
+          <li><span>Average athletics budget</span><span>${money(p.avgRev)}</span></li>
+          <li><span>Media markets (top-25 DMAs)</span><span>${p.dmas} (${p.top25})</span></li>
+          <li><span>Biggest market</span><span>${p.bestMkt ? esc(p.bestMkt[0]) + ' #' + p.bestMkt[1] : '-'}</span></li>
+          <li><span>States</span><span>${p.states}</span></li>
+          <li><span>AAU members / R1</span><span>${p.aau} / ${p.r1}</span></li>
+          <li><span>Longest trip</span><span>${p.maxPair ? esc(T[p.maxPair[0]].ab || T[p.maxPair[0]].n) + '–' + esc(T[p.maxPair[1]].ab || T[p.maxPair[1]].n) + ', ' + fmt(p.maxTrip) + ' mi' : '-'}</span></li>
+        </ul></details>` : ''}
+    </div>`;
+  }).join('');
+  $('#indepChips').innerHTML = sortIds(S.indep).map(chip).join('') || '<span class="note">Drop a school here to make it independent</span>';
+  $('#indepCount').textContent = S.indep.length;
+}
+function renderPool(){
+  const placed = new Set([...S.indep, ...S.confs.flatMap(c => c.members)]);
+  const showFcs = $('#showFcs').checked;
+  const ids = TEAMS.filter(t => !placed.has(t.id) && (t.sd === 'FBS' || showFcs || S.eligible.includes(t.id))).map(t => t.id);
+  $('#poolChips').innerHTML = sortIds(ids).map(chip).join('') || '<span class="note">Every school is placed.</span>';
+  $('#poolCount').textContent = ids.length;
+}
+
+/* ---------- map ---------- */
+let US = null, PROJ = null;
+async function loadMap(){
+  try {
+    const topo = await (await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')).json();
+    US = topojson.feature(topo, topo.objects.states);
+  } catch(e){ US = null; }
+  if (window.d3) PROJ = d3.geoAlbersUsa().scale(1180).translate([480, 290]);
+  if (S) renderMap();
+}
+function renderMap(){
+  const svg = $('#map'); if (!window.d3 || !PROJ){ svg.innerHTML = '<text x="20" y="40">Map library unavailable.</text>'; return; }
+  const path = d3.geoPath(PROJ);
+  const colorOf = {}; S.confs.forEach(c => c.members.forEach(i => colorOf[i] = c.color)); S.indep.forEach(i => colorOf[i] = '#9aa3b2');
+  const ids = Object.keys(colorOf).map(Number);
+  if (US && !renderMap.states) renderMap.states = US.features.map(f => path(f)).filter(Boolean).map(d => `<path class="state" d="${d}"></path>`).join('');
+  let h = renderMap.states || '';
+  S.confs.forEach(c => {
+    const p = G.per[c.id]; if (!p || p.lat == null) return;
+    const xy = PROJ([p.lon, p.lat]); if (!xy) return;
+    const dim = filterConf && filterConf !== c.id;
+    h += `<circle class="ring" cx="${xy[0]}" cy="${xy[1]}" r="11" stroke="${c.color}" opacity="${dim ? .12 : .9}"></circle>`;
+  });
+  ids.forEach(i => {
+    const t = T[i]; if (t.la == null) return; const xy = PROJ([t.lo, t.la]); if (!xy) return;
+    const cid = locate(i), dim = filterConf && filterConf !== cid;
+    h += `<circle class="dot ${dim?'dim':''}" data-id="${i}" cx="${xy[0].toFixed(1)}" cy="${xy[1].toFixed(1)}" r="${t.sd==='FCS'?3.6:5}" fill="${colorOf[i]}"></circle>`;
+  });
+  svg.innerHTML = h;
+  $('#legend').innerHTML = S.confs.filter(c => c.members.length).map(c => `<span class="chip-l ${filterConf===c.id?'on':''}" data-filter="${c.id}"><i style="background:${c.color}"></i>${esc(c.name)} ${c.members.length}</span>`).join('') + (filterConf ? '<span class="chip-l" data-filter="">Show all</span>' : '');
+}
+
+/* ---------- insights ---------- */
+function renderInsights(){
+  document.querySelectorAll('[data-it]').forEach(b => b.classList.toggle('on', b.dataset.it === insightTab));
+  const el = $('#insights');
+  const cf = realConfs(S);
+  if (insightTab === 'grade'){
+    const row = (lbl, x, val, sub) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${x == null ? '-' : compLetter(x)} <span style="font-size:13px;color:var(--muted)">${val}</span></div><div class="bar"><i style="width:${x == null ? 0 : 100*x}%"></i></div><div class="sub">${sub}</div></div>`;
+    const strongest = cf.slice().sort((a,b) => (G.per[b.id].avgValue ?? 0) - (G.per[a.id].avgValue ?? 0));
+    const lt = cf.map(c => G.per[c.id]).filter(p => p.maxPair).sort((a,b) => b.maxTrip - a.maxTrip)[0];
+    el.innerHTML = `
+      <div class="kpi-row">
+        ${row('Rivalries · 40%', G.rS, G.pct == null ? '' : Math.round(100*G.pct) + '% of value', `${G.nKept} of ${G.nTot} rivalries kept`)}
+        ${row('Travel · 30%', G.tS, G.trip == null ? '' : fmt(G.trip) + ' mi', 'avg distance between league mates')}
+        ${row('Parity · 30%', G.pS, G.par == null ? '' : fmt(G.par,1) + ' spread', 'avg std. dev. of Team Value in a league')}
+      </div>
+      <p class="explain"><b>${esc(S.title)}</b> grades <b>${G.letter}</b>${G.score != null ? ' (' + fmt(G.score,1) + '/100)' : ''}${G.pen ? `, including ${fmt(G.pen,1)} points of penalties` : ''}. The real 2026 FBS map grades <b>${BASE.letter}</b> (${fmt(BASE.score,1)}).
+      ${strongest.length ? ` Your strongest league by average Team Value is <b>${esc(strongest[0].name)}</b> (${fmt(G.per[strongest[0].id].avgValue,1)}); the weakest is <b>${esc(strongest[strongest.length-1].name)}</b> (${fmt(G.per[strongest[strongest.length-1].id].avgValue,1)}).` : ''}
+      ${lt ? ` Longest trip: ${esc(T[lt.maxPair[0]].n)} to ${esc(T[lt.maxPair[1]].n)}, ${fmt(lt.maxTrip)} miles.` : ''}</p>
+      <details><summary>How this grade is calculated</summary>${howText()}</details>`;
+  }
+  else if (insightTab === 'rank'){
+    const rows = cf.map(c => ({c, p:G.per[c.id]})).sort((a,b) => (b.p.avgValue ?? 0) - (a.p.avgValue ?? 0));
+    el.innerHTML = `<table class="t"><thead><tr><th>#</th><th>Conference</th><th>Teams</th><th>Avg value</th><th>On-field</th><th>Budget</th><th>Top-25 mkts</th><th>Trip</th><th>AAU</th></tr></thead><tbody>
+      ${rows.map((r,i) => `<tr><td class="n">${i+1}</td><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.c.color}"></span> ${esc(r.c.name)}</td><td class="n">${r.p.n}</td><td class="n">${fmt(r.p.avgValue,1)}</td><td class="n">${fmt(r.p.avgOnField,1)}</td><td class="n">${money(r.p.avgRev)}</td><td class="n">${r.p.top25}</td><td class="n">${r.p.avgTrip != null ? fmt(r.p.avgTrip) : '-'}</td><td class="n">${r.p.aau}</td></tr>`).join('')}
+    </tbody></table><p class="note">Avg value = mean Team Value Score (0-100, Division I percentile-based). Budget = mean athletics budget (EADA FY2021-2025). Top-25 mkts = distinct Nielsen top-25 media markets (2025-26 DMA ranks) the league's schools sit in.</p>`;
+  }
+  else if (insightTab === 'riv'){
+    const li = (r, cls) => `<li><span>${esc(T[r.a].n)} – ${esc(T[r.b].n)}${r.name ? ` <i>(${esc(r.name)})</i>` : ''}${r.tier===1 ? ' <span class="tag ' + cls + '">Tier 1</span>' : ''}</span><span>${fmt(r.val,1)}</span></li>`;
+    el.innerHTML = `<p class="explain">Each rivalry carries a value (0-100) from recognition, history, continuity, competitiveness, proximity and stakes, discounted if dormant. You keep it when both schools share a conference.</p>
+      <details open><summary>Rivalries you broke (${G.broken.length})</summary><ul class="list">${G.broken.slice(0,40).map(r => li(r,'broke')).join('') || '<li><span>None</span><span></span></li>'}</ul></details>
+      <details><summary>Rivalries you kept (${G.keptList.length})</summary><ul class="list">${G.keptList.slice(0,60).map(r => li(r,'kept')).join('') || '<li><span>None</span><span></span></li>'}</ul></details>`;
+  }
+  else if (insightTab === 'issues'){
+    const list = G.issues.slice();
+    cf.forEach(c => {
+      if (c.members.length < 2) return;
+      c.members.forEach(i => {
+        const d = c.members.filter(m => m !== i).map(m => dist(i, m)).filter(x => x != null);
+        if (d.length && Math.min(...d) > 700) list.push({txt:`${T[i].n} is stranded in ${c.name}: its nearest league mate is ${fmt(Math.min(...d))} miles away.`});
+      });
+      const p = G.per[c.id];
+      if (p.maxTrip > 2000) list.push({txt:`${c.name} spans ${fmt(p.maxTrip)} miles (${T[p.maxPair[0]].n} to ${T[p.maxPair[1]].n}).`});
+      if (p.sd != null && p.sd > 14) list.push({txt:`${c.name} is lopsided: Team Value spread of ${fmt(p.sd,1)} (top: ${T[p.top].n}).`});
+    });
+    G.broken.filter(r => r.tier === 1).slice(0, 8).forEach(r => list.push({txt:`Tier 1 rivalry split: ${T[r.a].n} vs. ${T[r.b].n}${r.name ? ' (' + r.name + ')' : ''}.`}));
+    el.innerHTML = list.length ? list.map(x => `<div class="issue ${x.bad?'bad':''}">${esc(x.txt)}</div>`).join('') : '<p class="explain">No issues flagged. Nice work, Commissioner.</p>';
+  }
+}
+function howText(){
+  return `<div class="explain" style="margin-top:8px">
+    <p><b>Rivalries (40%)</b>: share of total rivalry value kept inside conferences, among rivalries whose schools are both placed. 30% kept scores 0; 80%+ scores full marks.</p>
+    <p><b>Travel (30%)</b>: average distance between conference mates (campus to campus), averaged across leagues. 300 miles or less scores full marks; 1,100+ scores 0.</p>
+    <p><b>Parity (30%)</b>: average standard deviation of Team Value within each league. A spread of 4 or less scores full marks; 16+ scores 0.</p>
+    <p><b>Penalties</b>: -3 for each conference under 8 or over 20 schools; -0.25 for each eligible school left in the pool (max -15).</p>
+    <p><b>Letters</b>: A 82+, A- 78, B+ 74, B 70, B- 66, C+ 62, C 58, C- 54, D+ 50, D 46, D- 42, F below.</p>
+    <p><b>Calibration</b>: the scales are anchored to real alignments. The 2026 map keeps 55% of rivalry value with a 767-mile average trip; the 1995 map kept 77% at 471 miles. A purely geographic map averages under 300 miles but loses parity; a map sorted purely by Team Value is nearly perfectly balanced but keeps only 16% of rivalry value.</p>
+    <p><b>Team Value Score</b>: 0-100 Division I percentile score: on-field 25%, finances 20%, brand 15%, market 15%, recruiting 15%, academics 10% (data 2021-2025).</p></div>`;
+}
+
+/* =========================================================================
+   TEAM PROFILE
+   ========================================================================= */
+function bestFits(id){
+  const from = locate(id); const base = grade(S).score;
+  const snap = snapshot();
+  const out = [];
+  S.confs.filter(c => c.members.length && c.id !== from).forEach(c => {
+    const st = JSON.parse(snap); const s2 = {...S, confs: st.confs, indep: st.indep};
+    if (from === 'IND') s2.indep = s2.indep.filter(x => x !== id);
+    else if (from) { const fc = s2.confs.find(x => x.id === from); fc.members = fc.members.filter(x => x !== id); }
+    s2.confs.find(x => x.id === c.id).members.push(id);
+    if (!s2.eligible.includes(id)) s2.eligible = [...s2.eligible, id];
+    const g = grade(s2); out.push({c, score:g.score, d: g.score != null && base != null ? g.score - base : null});
+  });
+  return out.filter(o => o.score != null).sort((a,b) => b.score - a.score).slice(0, 3);
+}
+function openTeam(id){
+  selectedTeam = id;
+  const t = T[id], loc = locate(id);
+  const cats = [['On-field',t.of],['Finances',t.fi],['Brand',t.br],['Market',t.mk],['Recruiting',t.rc],['Academics',t.ac]];
+  const rivs = (RIV_BY_TEAM[id] || []).slice().sort((a,b) => b.val - a.val).slice(0, 8);
+  const status = r => { const o = r.a === id ? r.b : r.a, lo = locate(o);
+    if (!loc || !lo) return '<span class="tag out">not placed</span>';
+    return lo === loc && loc !== 'IND' ? '<span class="tag kept">kept</span>' : '<span class="tag broke">split</span>'; };
+  const fits = bestFits(id);
+  const opts = [`<option value="">Move to…</option>`, ...S.confs.map(c => `<option value="${c.id}" ${c.id===loc?'disabled':''}>${esc(c.name)}</option>`), `<option value="IND">Independent</option>`, `<option value="POOL">Back to the pool</option>`].join('');
+  $('#modalHost').innerHTML = `<div class="modal-bg" data-close="1"><div class="modal" role="dialog" aria-label="${esc(t.n)} profile">
+    <div class="modal-h"><div><h2 style="border-left:8px solid ${t.col};padding-left:10px">${esc(t.n)} ${esc(t.mc)}</h2>
+      <p>${esc(t.ci)}, ${esc(t.st)} · ${t.sd} · 2026: ${esc(t.c)} · Now: <b>${esc(confName(loc))}</b></p></div>
+      <button class="btn" data-close="1">Close</button></div>
+    <div class="modal-b">
+      <div class="two">
+        <div>
+          <div class="kpi" style="margin-bottom:10px"><div class="lbl">Team Value Score</div><div class="val">${fmt(t.v,1)}<span style="font-size:13px;color:var(--muted)"> /100 · D1 #${t.rk ?? '-'} of 266 · ${esc(t.tr)}</span></div></div>
+          ${cats.map(([l,v]) => `<div class="cat"><span>${l}</span><div class="bar"><i style="width:${v ?? 0}%"></i></div><b>${v == null ? '-' : fmt(v,0)}</b></div>`).join('')}
+          <div style="margin-top:12px"><select id="moveSel" style="width:100%;padding:8px;border:1.5px solid var(--ink);border-radius:8px;background:#fff">${opts}</select></div>
+          <div style="margin-top:12px"><div class="lbl kicker" style="margin-bottom:6px">Best fits for your grade</div>
+            ${fits.length ? fits.map(f => `<div class="fit"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${f.c.color}"></i> ${esc(f.c.name)} <span class="mono ${f.d>=0?'up':'down'}" style="color:${f.d>=0?'var(--good)':'var(--bad)'}">${f.d>=0?'+':''}${fmt(f.d,1)}</span></span><button class="btn" data-fit="${f.c.id}">Move</button></div>`).join('') : '<p class="note">Place schools in at least two conferences to compare fits.</p>'}
+            <p class="note">Best fit = the conference where this school raises your overall grade the most.</p></div>
+        </div>
+        <div>
+          <ul class="facts">
+            <li><span>Win % vs D1 (2021-25)</span><span>${t.w != null ? (100*t.w).toFixed(1)+'%' : 'not available'}</span></li>
+            <li><span>Avg SRS rating</span><span>${t.srs ?? 'not available'}</span></li>
+            <li><span>Athletics budget (avg, EADA)</span><span>${money(t.rev)}</span></li>
+            <li><span>Football revenue (avg)</span><span>${money(t.fr)}</span></li>
+            <li><span>Avg home attendance</span><span>${t.att ? fmt(t.att) : 'not available'}</span></li>
+            <li><span>Media market (Nielsen DMA)</span><span>${t.dma ? esc(t.dma) + (t.dmr ? ' · #' + t.dmr : '') : 'not available'}</span></li>
+            <li><span>Wikipedia views / month</span><span>${t.pv ? fmt(t.pv) : 'not available'}</span></li>
+            <li><span>ABC/CBS/FOX/NBC games (5 yr)</span><span>${t.nb ?? 'not available'}</span></li>
+            <li><span>AAU · Carnegie</span><span>${t.aau ? 'AAU' : 'Not AAU'} · ${esc(t.r1 || 'none')}</span></li>
+            <li><span>Enrollment</span><span>${t.en ? fmt(t.en) : 'not available'}</span></li>
+            <li><span>Stadium</span><span>${esc(t.vn || '-')}${t.cap ? ' (' + fmt(t.cap) + ')' : ''}</span></li>
+          </ul>
+          ${t.fn ? `<p class="note">${esc(t.fn)}</p>` : ''}
+          <div class="lbl kicker" style="margin:12px 0 4px">Top rivalries in your map</div>
+          <ul class="list">${rivs.map(r => `<li><span>${esc(T[r.a===id?r.b:r.a].n)}${r.name ? ' <i>(' + esc(r.name) + ')</i>' : ''} ${status(r)}</span><span>${fmt(r.val,1)}</span></li>`).join('') || '<li><span>No rivalries identified</span><span></span></li>'}</ul>
+        </div>
+      </div>
+    </div></div></div>`;
+}
+function closeModal(){ $('#modalHost').innerHTML = ''; selectedTeam = null; }
+
+/* =========================================================================
+   LANDING
+   ========================================================================= */
+function renderLanding(){
+  const n = dailyIndex(), ch = challengeFor(n);
+  $('#dailyBadge').textContent = 'Daily #' + ch.n;
+  $('#dailyTitle').textContent = ch.name;
+  $('#dailyDesc').textContent = ch.desc;
+  $('#dailyRules').innerHTML = ch.checks.map(c => '○ ' + esc(c[0])).join('<br>');
+  const solved = load('cd_daily') || {};
+  $('#pastDaily').innerHTML = '<option value="">Past dailies…</option>' + Array.from({length: Math.min(n, 14)}, (_, k) => n - 1 - k).map(i => { const c = challengeFor(i); return `<option value="${i}">#${c.n} ${esc(c.name)}${solved[c.n] ? ' ✔ ' + solved[c.n].letter : ''}</option>`; }).join('');
+  const sv = load('cd_save');
+  $('#continueTile').classList.toggle('hidden', !sv);
+  if (sv) $('#continueDesc').textContent = `${sv.state.title}, last grade ${letter(grade(sv.state).score)}.`;
+  $('#todayGradeNote').textContent = `(grade vs. today's ${BASE.letter})`;
+  const blurbs = {'1995':'Last Southwest Conference season','2004':'Before the 2005 ACC and Big East shuffle','2010':'Last 12-team Big 12 and 10-team Pac-10','2023':'Last season of the 12-team Pac-12'};
+  $('#yearTiles').innerHTML = Object.keys(D.history).map(y => { const g = grade(buildScenario('y' + y)); return `<button class="tile year-tile" data-scn="y${y}"><span class="yr">${y}</span><p>${blurbs[y] || ''}</p><span class="grade">${g.letter} <span style="font-size:13px;color:var(--muted)">${fmt(g.score,1)}</span></span></button>`; }).join('');
+}
+
+/* =========================================================================
+   EVENTS
+   ========================================================================= */
+document.addEventListener('click', e => {
+  const scn = e.target.closest('[data-scn]'); if (scn){ startScenario(scn.dataset.scn); return; }
+  if (e.target.closest('#dailyTile')){ const ch = challengeFor(dailyIndex()); startScenario(ch.start, ch); return; }
+  if (e.target.closest('#continueTile')){ const sv = load('cd_save'); if (sv){ S = sv.state; uid = sv.uid || 100; UNDO = []; showBuilder(); } return; }
+  if (e.target.closest('#homeBtn')){ goHome(); return; }
+  if (e.target.closest('#howTo') || e.target.closest('#helpBtn')){ $('#modalHost').innerHTML = `<div class="modal-bg" data-close="1"><div class="modal"><div class="modal-h"><div><h2>How grading works</h2><p>Every number comes from the project's data, not opinion.</p></div><button class="btn" data-close="1">Close</button></div><div class="modal-b">${howText()}</div></div></div>`; return; }
+  if (e.target.matches('[data-close]')){ closeModal(); return; }
+  const team = e.target.closest('.team'); if (team){ openTeam(+team.dataset.id); return; }
+  const dot = e.target.closest('.dot'); if (dot){ openTeam(+dot.dataset.id); return; }
+  const fit = e.target.closest('[data-fit]'); if (fit){ const id = selectedTeam; closeModal(); moveTeam(id, fit.dataset.fit); return; }
+  const del = e.target.closest('[data-del]'); if (del){ pushUndo(); S.confs = S.confs.filter(c => c.id !== del.dataset.del); render(); save(); return; }
+  const col = e.target.closest('[data-color]'); if (col){ const c = S.confs.find(c => c.id === col.dataset.color); const i = PALETTE.indexOf(c.color); c.color = PALETTE[(i + 1) % PALETTE.length]; render(); save(); return; }
+  const flt = e.target.closest('[data-filter]'); if (flt){ filterConf = flt.dataset.filter || null; renderMap(); return; }
+  const it = e.target.closest('[data-it]'); if (it){ insightTab = it.dataset.it; renderInsights(); return; }
+  if (e.target.closest('#addConf')){ pushUndo(); S.confs.push(mkConf('New Conference ' + (S.confs.length + 1))); render(); save(); const ins = document.querySelectorAll('[data-rename]'); const last = ins[ins.length-1]; if (last){ last.scrollIntoView({block:'center'}); last.focus(); last.select(); } return; }
+  if (e.target.closest('#undoBtn')){ const s = UNDO.pop(); if (s){ const o = JSON.parse(s); S.confs = o.confs; S.indep = o.indep; } $('#undoBtn').disabled = !UNDO.length; render(); save(); return; }
+  if (e.target.closest('#resetBtn')){ if (S.daily) startScenario(S.daily.start, S.daily); else startScenario(S.key); return; }
+  if (e.target.closest('#autoFill')){
+    const placed = new Set([...S.indep, ...S.confs.flatMap(c => c.members)]);
+    const pool = S.eligible.filter(i => !placed.has(i));
+    const targets = S.confs.filter(c => c.members.length);
+    if (!targets.length || !pool.length) return;
+    pushUndo();
+    pool.forEach(i => { let best = null, bd = 1e9; targets.forEach(c => { const p = G.per[c.id]; const d = hav(T[i], {la:p.lat, lo:p.lon}); if (d != null && d < bd){ bd = d; best = c; } }); if (best) best.members.push(i); });
+    render(); save(); return;
+  }
+  if (e.target.closest('#shareBtn')){
+    const payload = {t:S.title, k:S.key, c:S.confs.map(c => [c.name, c.color, c.members]), i:S.indep, e:S.eligible.length === FBS.length ? 0 : S.eligible};
+    const url = location.origin + location.pathname + '#m=' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => alert('Share link copied to your clipboard.'), () => prompt('Copy this link:', url));
+    return;
+  }
+  if (e.target.closest('#exportBtn')){
+    const rows = [['conference','school','subdivision','team_value','state']];
+    S.confs.forEach(c => c.members.forEach(i => rows.push([c.name, T[i].n, T[i].sd, T[i].v, T[i].st])));
+    S.indep.forEach(i => rows.push(['Independent', T[i].n, T[i].sd, T[i].v, T[i].st]));
+    rows.push([]); rows.push(['grade', G.letter, 'score', G.score == null ? '' : G.score.toFixed(1)]);
+    const csv = rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'realignment.csv'; a.click();
+    return;
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'moveSel' && e.target.value){ const v = e.target.value, id = selectedTeam; closeModal(); moveTeam(id, v === 'POOL' ? null : v); }
+  if (e.target.id === 'pastDaily' && e.target.value !== ''){ const ch = challengeFor(+e.target.value); startScenario(ch.start, ch); }
+  if (e.target.id === 'sortTeams' || e.target.id === 'showFcs'){ if (e.target.id === 'showFcs') S.fcs = e.target.checked; renderConfs(); renderPool(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.rename){ const c = S.confs.find(c => c.id === e.target.dataset.rename); c.name = e.target.value; renderMap(); save(); }
+  if (e.target.id === 'search'){ renderConfs(); renderPool(); const el = document.querySelector('.team.hit'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+});
+document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.rename){ renderInsights(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !$('#builder').classList.contains('hidden') && document.activeElement.tagName !== 'INPUT'){ e.preventDefault(); $('#undoBtn').click(); } });
+
+// drag and drop
+let dragId = null;
+document.addEventListener('dragstart', e => { const t = e.target.closest('.team'); if (!t) return; dragId = +t.dataset.id; t.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+document.addEventListener('dragend', e => { document.querySelectorAll('.dragging,.drop').forEach(x => x.classList.remove('dragging','drop')); });
+document.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (!z || dragId == null) return; e.preventDefault(); document.querySelectorAll('.drop').forEach(x => x !== z && x.classList.remove('drop')); z.classList.add('drop'); });
+document.addEventListener('drop', e => {
+  const z = e.target.closest('[data-drop]'); if (!z || dragId == null) return; e.preventDefault();
+  const d = z.dataset.drop; const id = dragId; dragId = null;
+  moveTeam(id, d === 'pool' ? null : d === 'indep' ? 'IND' : d);
+});
+
+// map tooltip
+document.addEventListener('mousemove', e => {
+  const tip = $('#tip'); const dot = e.target.closest && e.target.closest('.dot');
+  if (!dot){ tip.classList.add('hidden'); return; }
+  const t = T[+dot.dataset.id]; tip.textContent = `${t.n} · ${confName(locate(t.id))} · value ${fmt(t.v,1)}`;
+  tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; tip.classList.remove('hidden');
+});
+
+/* =========================================================================
+   BOOT
+   ========================================================================= */
+BASE = grade(buildScenario('current'));
+renderLanding();
+loadMap();
+(function fromHash(){
+  const m = location.hash.match(/#m=(.+)/); if (!m) return;
+  try {
+    const p = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+    S = {key:p.k || 'current', title:(p.t || 'Shared map') + ' (shared)', confs:p.c.map(([n, col, mem]) => mkConf(n, mem.filter(i => T[i]), col)), indep:(p.i || []).filter(i => T[i]), eligible: p.e ? p.e : FBS.map(t => t.id), fcs:false, daily:null};
+    UNDO = []; showBuilder();
+  } catch(e){ console.warn('Bad share link', e); }
+})();
+</script>
+
+<!-- =======================================================================
+     CHATLING CHATBOT: paste your Chatling "Website Widget" code right below
+     this comment (Chatling dashboard > Deploy > Website Widget > Manage).
+     ======================================================================= -->
+
+</body>
+</html>
